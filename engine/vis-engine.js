@@ -845,8 +845,13 @@ let warmStarted = false; const bgEl = document.getElementById('bg');
 async function warmAll() {
   if (warmStarted) return; warmStarted = true;
   await metaP; await manP; if (!META) return;
+  // экономия трафика: при saveData или 2G ничего не предзагружаем — точки грузятся по нажатию
+  const c = navigator.connection || {};
+  if (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')) return;
   const full = HI || (navigator.deviceMemory || 4) >= 8;
-  const rest = PTS.filter(q => q !== cur).sort((a, b) => Math.hypot(a.p[0] - cur.p[0], a.p[1] - cur.p[1]) - Math.hypot(b.p[0] - cur.p[0], b.p[1] - cur.p[1]));
+  const near = (a, b) => Math.hypot(a.p[0] - cur.p[0], a.p[1] - cur.p[1]) - Math.hypot(b.p[0] - cur.p[0], b.p[1] - cur.p[1]);
+  // было: все 7 точек (~123 МБ). стало: одна ближайшая (~18 МБ), остальные — по нажатию
+  const rest = PTS.filter(q => q !== cur).sort(near).slice(0, 1);
   const all = rest.reduce((s, q) => s + ptBytes(q.id), 0);
   const iv = setInterval(() => {
     const got = rest.reduce((s, q) => s + ptGot(q.id), 0), n = rest.filter(q => ptGot(q.id) >= ptBytes(q.id)).length;
